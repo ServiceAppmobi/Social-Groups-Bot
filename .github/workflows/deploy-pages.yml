@@ -33,7 +33,7 @@ jobs:
           ls -la
           if [ -f "generate_landing.py" ]; then
             echo "Found generate_landing.py, running it"
-            python generate_landing.py
+            python publish_seo.py
           else
             echo "No generator found"
             mkdir -p _site
