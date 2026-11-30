@@ -1,16 +1,21 @@
 name: ServiceApp Client Bot
 
+concurrency:
+  group: serviceapp-social-groups-leads-db
+  cancel-in-progress: false
+
 on:
   schedule:
     - cron: '0 8 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Pobierz kod
         uses: actions/checkout@v4
@@ -20,67 +25,30 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Uruchom bota do klientow
-        run: python client_bot.py
+      - name: Przywróć bazę leadów, aby uniknąć powtórnych e-maili
+        uses: actions/cache/restore@v4
+        with:
+          path: leads.db
+          key: social-groups-db-${{ github.run_id }}
+          restore-keys: |
+            social-groups-db-
 
-      - name: Wyslij gotowe odpowiedzi na email przez Resend
+      - name: Skanuj prawdziwe wpisy i wyślij odpowiedzi z linkami do źródeł
         env:
+          ACTIVE_COUNTRIES: BR
+          APP_NAME: ServiceApp
+          APP_URL: https://serviceapp.mobi
+          GOOGLE_PLAY_URL: ${{ vars.GOOGLE_PLAY_URL || 'https://play.google.com/store/apps/details?id=pl.serviceapp&pli=1' }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          import urllib.error
-          import urllib.request
+          EMAIL_SENDER: notifications@serviceapp.mobi
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+        run: python3 main.py --clients-only
 
-          api_key = os.environ.get("RESEND_API_KEY", "").strip()
-          recipient = os.environ.get("EMAIL_RECIPIENT", "").strip()
-          sender = "ServiceApp <notifications@serviceapp.mobi>"
-
-          if not api_key:
-              raise SystemExit("Brak GitHub Actions secret: RESEND_API_KEY")
-          if not recipient:
-              raise SystemExit("Brak GitHub Actions secret: EMAIL_RECIPIENT")
-
-          with open("out/drafts.md", encoding="utf-8") as f:
-              drafts = f.read()
-
-          data = {
-              "from": sender,
-              "to": [recipient],
-              "subject": "ServiceApp - Gotowe odpowiedzi dla klientow",
-              "text": drafts + "\n\nPamietaj: max 5-10 odpowiedzi dziennie, tylko tam gdzie ktos naprawde szuka uslugi."
-          }
-
-          req = urllib.request.Request(
-              "https://api.resend.com/emails",
-              data=json.dumps(data).encode("utf-8"),
-              headers={
-                  "Authorization": "Bearer " + api_key,
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "User-Agent": "ServiceApp-Client-Bot/1.0 (https://serviceapp.mobi)"
-              },
-              method="POST"
-          )
-
-          try:
-              with urllib.request.urlopen(req, timeout=30) as response:
-                  result = json.loads(response.read().decode("utf-8"))
-                  print("EMAIL WYSLANY")
-                  print("Resend email id:", result.get("id", "brak"))
-          except urllib.error.HTTPError as error:
-              details = error.read().decode("utf-8", errors="replace")
-              print("Resend HTTP", error.code)
-              print(details)
-              raise SystemExit(1)
-          PY
-
-      - name: Zapisz wyniki (takze gdy wysylka emaila sie nie powiedzie)
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Zapisz bazę leadów
+        if: always() && hashFiles('leads.db') != ''
+        uses: actions/cache/save@v4
         with:
-          name: drafts-klient
-          path: out/
-          if-no-files-found: warn
+          path: leads.db
+          key: social-groups-db-${{ github.run_id }}

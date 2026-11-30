@@ -42,9 +42,11 @@ from sources.webhook_server import start_webhook_server
 from sources.whatsapp_importer import load_whatsapp_export_file
 
 
-def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: bool = False) -> List[Dict[str, Any]]:
+def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: bool = False, clients_only: bool = False) -> List[Dict[str, Any]]:
     new_leads: List[Dict[str, Any]] = []
     for item in items:
+        if clients_only and len(new_leads) >= 10:
+            break
         post_id = item["id"]
         if not dry_run and is_post_seen(post_id):
             continue
@@ -56,6 +58,8 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
             platform=item.get("platform", "whatsapp"),
         )
         if lead_type == "IRRELEVANT" or not draft:
+            continue
+        if clients_only and lead_type != "SERVICE_SEEKER":
             continue
 
         lead = {
@@ -93,7 +97,7 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
     return new_leads
 
 
-def run_scan(mock: bool = False, dry_run: bool = False):
+def run_scan(mock: bool = False, dry_run: bool = False, clients_only: bool = False):
     print(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 📱 ServiceApp Social Groups Bot (WhatsApp / Facebook / TikTok)")
     print(f"    Google Play: {GOOGLE_PLAY_URL}")
     init_db()
@@ -107,7 +111,7 @@ def run_scan(mock: bool = False, dry_run: bool = False):
         print("[*] Skanowanie publicznie indeksowanych wzmianek (Facebook / TikTok / WhatsApp — BR & MX)...")
         items = monitor.scan_all()
 
-    new_leads = process_items(items, analyzer, dry_run=dry_run)
+    new_leads = process_items(items, analyzer, dry_run=dry_run, clients_only=clients_only)
     write_github_summary(len(items), new_leads)
 
     print(f"\n[✓] Zakończono skanowanie.")
@@ -119,6 +123,7 @@ def run_scan(mock: bool = False, dry_run: bool = False):
 def main():
     parser = argparse.ArgumentParser(description="ServiceApp Social Groups Bot (WhatsApp, Facebook Groups, TikTok)")
     parser.add_argument("--dry-run", action="store_true", help="Bez zapisu do bazy i bez wysyłania powiadomień")
+    parser.add_argument("--clients-only", action="store_true", help="Tylko prośby klientów; e-mail zawiera linki do źródeł")
     parser.add_argument("--mock", action="store_true", help="Test na przykładowych leadach WhatsApp/FB/TikTok (BR & MX)")
     parser.add_argument("--webhook", action="store_true", help="Uruchamia serwer webhooków (WhatsApp/FB/TikTok) + panel HTML")
     parser.add_argument("--port", type=int, default=WEBHOOK_PORT, help="Port serwera webhooków (domyślnie 8089)")
@@ -180,7 +185,7 @@ def main():
         start_webhook_server(handle_post, port=args.port)
         return
 
-    run_scan(mock=args.mock, dry_run=args.dry_run)
+    run_scan(mock=args.mock, dry_run=args.dry_run, clients_only=args.clients_only)
 
 
 if __name__ == "__main__":
