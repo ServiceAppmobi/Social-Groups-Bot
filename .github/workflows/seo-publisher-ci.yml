@@ -1,0 +1,38 @@
+name: ServiceApp SEO Publisher CI
+on:
+  pull_request:
+    paths:
+      - "generate_landing.py"
+      - "publish_seo.py"
+      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/seo-publisher-ci.yml"
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build SEO pages
+        env:
+          SERVICEAPP_LANDING_PUBLIC_BASE_URL: https://serviceappmobi.github.io/Social-Groups-Bot
+        run: python publish_seo.py
+      - name: Validate pages and absolute sitemap
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          pages = list(Path("_site/landing").glob("*/index.html"))
+          assert len(pages) == 175, f"Expected 175 pages, found {len(pages)}"
+          for page in pages:
+              html = page.read_text(encoding="utf-8")
+              assert 'rel="canonical"' in html, page
+              assert 'application/ld+json' in html, page
+          root = ET.parse("_site/sitemap.xml").getroot()
+          urls = [node.text for node in root.iter() if node.tag.endswith("loc")]
+          assert len(urls) == 176, f"Expected 176 sitemap URLs, found {len(urls)}"
+          assert all(url.startswith("https://") for url in urls), "Sitemap contains non-absolute URL"
+          assert "Sitemap: https://serviceappmobi.github.io/Social-Groups-Bot/sitemap.xml" in Path("_site/robots.txt").read_text()
+          print(f"Validated {len(pages)} landing pages and {len(urls)} sitemap URLs.")
+          PY
