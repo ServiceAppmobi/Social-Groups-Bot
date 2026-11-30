@@ -2,6 +2,9 @@ import unittest
 
 from analyzer import LeadAnalyzer
 from config import GOOGLE_PLAY_URL
+from database import init_db, is_lead_duplicate, save_lead
+import os
+import tempfile
 from sources.public_rss_monitor import PublicSocialRSSMonitor
 from sources.webhook_server import normalize_webhook_payload
 from sources.whatsapp_importer import parse_whatsapp_export_text
@@ -85,6 +88,33 @@ class TestSocialGroupsBot(unittest.TestCase):
         self.assertTrue(all("São Paulo" in q["channel"] for q in active))
         self.assertTrue(matches_city_filter("Preciso de eletricista em São Paulo", "Zona Sul"))
         self.assertFalse(matches_city_filter("Busco plomero en Monterrey", "Nuevo León"))
+
+    def test_cross_platform_duplicate_detection(self):
+        import database
+        original_path = database.DB_PATH
+        with tempfile.TemporaryDirectory() as tmp:
+            database.DB_PATH = os.path.join(tmp, "leads.db")
+            try:
+                init_db()
+                first = {
+                    "post_id": "fb-1", "platform": "facebook", "country": "BR",
+                    "source_channel": "Facebook", "title": "Preciso de eletricista na Zona Sul",
+                    "url": "https://facebook.com/groups/1/posts/123?fbclid=tracking",
+                    "author": "Maria", "content_snippet": "Preciso de eletricista urgente na Zona Sul de São Paulo, alguém indica?",
+                    "lead_type": "SERVICE_SEEKER", "ai_draft": "draft",
+                }
+                self.assertTrue(save_lead(first))
+                second = dict(first)
+                second.update({"post_id": "tt-99", "platform": "tiktok", "source_channel": "TikTok",
+                               "url": "https://www.facebook.com/groups/1/posts/123/"})
+                self.assertTrue(is_lead_duplicate(second))
+                self.assertFalse(save_lead(second))
+                contact = dict(first)
+                contact.update({"post_id": "wa-2", "platform": "whatsapp", "url": "https://chat.whatsapp.com/other",
+                                "title": "Kontakt", "content_snippet": "Pode ligar para +55 11 99876-5432"})
+                self.assertTrue(is_lead_duplicate(contact))
+            finally:
+                database.DB_PATH = original_path
 
 
 if __name__ == "__main__":
