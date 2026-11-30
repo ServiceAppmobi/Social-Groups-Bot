@@ -26,31 +26,59 @@ jobs:
       - name: Wyslij gotowe odpowiedzi na email przez Resend
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
           EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
         run: |
-          python -c "
-          import os, json, urllib.request
-          with open('out/drafts.md', encoding='utf-8') as f:
-              text = f.read()
-          data = {
-              'from': os.environ['EMAIL_SENDER'],
-              'to': [os.environ['EMAIL_RECIPIENT']],
-              'subject': 'ServiceApp - Gotowe odpowiedzi dla klientow',
-              'text': text + '\n\nPamietaj: max 5-10 odpowiedzi dziennie, tylko tam gdzie ktos naprawde szuka uslugi.'
-          }
-          req = urllib.request.Request(
-              'https://api.resend.com/emails',
-              data=json.dumps(data).encode(),
-              headers={'Authorization': 'Bearer ' + os.environ['RESEND_API_KEY'], 'Content-Type': 'application/json'},
-              method='POST'
-          )
-          print(urllib.request.urlopen(req).read().decode())
-          print('EMAIL WYSLANY')
-          "
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
 
-      - name: Zapisz wyniki
+          api_key = os.environ.get("RESEND_API_KEY", "").strip()
+          recipient = os.environ.get("EMAIL_RECIPIENT", "").strip()
+          sender = "ServiceApp <notifications@serviceapp.mobi>"
+
+          if not api_key:
+              raise SystemExit("Brak GitHub Actions secret: RESEND_API_KEY")
+          if not recipient:
+              raise SystemExit("Brak GitHub Actions secret: EMAIL_RECIPIENT")
+
+          with open("out/drafts.md", encoding="utf-8") as f:
+              drafts = f.read()
+
+          data = {
+              "from": sender,
+              "to": [recipient],
+              "subject": "ServiceApp - Gotowe odpowiedzi dla klientow",
+              "text": drafts + "\n\nPamietaj: max 5-10 odpowiedzi dziennie, tylko tam gdzie ktos naprawde szuka uslugi."
+          }
+
+          req = urllib.request.Request(
+              "https://api.resend.com/emails",
+              data=json.dumps(data).encode("utf-8"),
+              headers={
+                  "Authorization": "Bearer " + api_key,
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+
+          try:
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  result = json.loads(response.read().decode("utf-8"))
+                  print("EMAIL WYSLANY")
+                  print("Resend email id:", result.get("id", "brak"))
+          except urllib.error.HTTPError as error:
+              details = error.read().decode("utf-8", errors="replace")
+              print("Resend HTTP", error.code)
+              print(details)
+              raise SystemExit(1)
+          PY
+
+      - name: Zapisz wyniki (takze gdy wysylka emaila sie nie powiedzie)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: drafts-klient
           path: out/
+          if-no-files-found: warn
