@@ -28,7 +28,7 @@ load_env_file()
 
 from analyzer import LeadAnalyzer
 from config import COUNTRIES, EMAIL_RECIPIENT, GOOGLE_PLAY_URL, WEBHOOK_PORT, get_country_info
-from database import get_stats, init_db, is_post_seen, mark_notified, save_lead
+from database import get_stats, init_db, is_post_seen, is_lead_duplicate, mark_notified, save_lead
 from gemini_client import GeminiAPIError, GeminiClient
 from notifiers import (
     print_lead,
@@ -70,11 +70,18 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
             "lead_type": lead_type,
             "ai_draft": draft,
         }
+        if not dry_run:
+            # Dedupe across WhatsApp, Facebook and TikTok using URL, contact details and request text.
+            if is_lead_duplicate(lead):
+                print(f"[=] Pominięto duplikat między platformami: {item.get('url') or item.get('title', '')}")
+                continue
+            if not save_lead(lead, notified=0):
+                continue
+
         new_leads.append(lead)
         print_lead(lead)
 
         if not dry_run:
-            save_lead(lead, notified=0)
             send_ntfy_lead(lead)
             send_telegram_lead(lead)
 
