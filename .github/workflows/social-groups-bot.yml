@@ -1,5 +1,9 @@
 name: 📱 ServiceApp Social Groups Bot (WhatsApp / Facebook / TikTok)
 
+concurrency:
+  group: serviceapp-social-groups-leads-db
+  cancel-in-progress: false
+
 on:
   schedule:
     - cron: '0 */4 * * *'
