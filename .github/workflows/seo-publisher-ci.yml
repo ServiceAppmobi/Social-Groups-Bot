@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "generate_landing.py"
+      - "generate_docs_seo.py"
       - "publish_seo.py"
       - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/seo-publisher-ci.yml"
@@ -24,15 +25,26 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           pages = list(Path("_site/landing").glob("*/index.html"))
-          assert len(pages) == 175, f"Expected 175 pages, found {len(pages)}"
+          assert len(pages) == 175, f"Expected 175 app pages, found {len(pages)}"
           for page in pages:
               html = page.read_text(encoding="utf-8")
               assert 'rel="canonical"' in html, page
               assert 'application/ld+json' in html, page
+          docs_country_prof = list(Path("_site/docs").glob("*/*/index.html"))
+          docs_pages = [p for p in docs_country_prof if p.parent.parent.name != "go"]
+          assert len(docs_pages) == 120, f"Expected 120 Docs country x profession pages, found {len(docs_pages)}"
+          for page in docs_pages + [Path("_site/docs/index.html"), Path("_site/docs/faq/index.html"), Path("_site/docs/smart-links/index.html")]:
+              html = page.read_text(encoding="utf-8")
+              assert 'rel="canonical"' in html, page
+              assert 'og:title' in html, page
+              assert 'application/ld+json' in html, page
+          redirects = list(Path("_site/docs/go").glob("*/index.html"))
+          assert len(redirects) == 12, f"Expected 12 South America Smart Link redirects, found {len(redirects)}"
           root = ET.parse("_site/sitemap.xml").getroot()
           urls = [node.text for node in root.iter() if node.tag.endswith("loc")]
-          assert len(urls) == 176, f"Expected 176 sitemap URLs, found {len(urls)}"
+          assert len(urls) == 312, f"Expected 312 sitemap URLs, found {len(urls)}"
           assert all(url.startswith("https://") for url in urls), "Sitemap contains non-absolute URL"
+          assert "https://docs.serviceapp.mobi/" in urls, "Missing docs.serviceapp.mobi in sitemap"
           assert "Sitemap: https://serviceappmobi.github.io/Social-Groups-Bot/sitemap.xml" in Path("_site/robots.txt").read_text()
-          print(f"Validated {len(pages)} landing pages and {len(urls)} sitemap URLs.")
+          print(f"Validated {len(pages)} app pages, {len(docs_pages)} Docs SEO pages, {len(redirects)} Smart Links, and {len(urls)} sitemap URLs.")
           PY

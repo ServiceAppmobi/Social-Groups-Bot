@@ -9,6 +9,8 @@ import json, os, re, runpy
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from generate_docs_seo import generate_docs_seo
+
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "_site"
 DEFAULT_BASE = "https://serviceappmobi.github.io/Social-Groups-Bot"
@@ -52,9 +54,14 @@ def main() -> int:
             page.write_text(html, encoding="utf-8")
             updated += 1
         sitemap_urls.append(canonical)
+
+    docs_result = generate_docs_seo(base)
+    sitemap_urls.extend(docs_result["indexable_urls"])
+
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sitemap.extend(f"<url><loc>{escape(url)}</loc></url>" for url in sitemap_urls)
+    sitemap.append(f"<url><loc>{escape('https://docs.serviceapp.mobi/')}</loc></url>")
     sitemap.append(f"<url><loc>{escape('https://serviceapp.mobi/')}</loc></url>")
     sitemap.append("</urlset>")
     (SITE / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
@@ -63,14 +70,20 @@ def main() -> int:
     report = SITE / "seo-publisher-report.md"
     report.write_text(
         "# ServiceApp SEO Publisher\n\n"
-        f"- Generated landing pages: {len(pages)}\n"
+        f"- Generated app landing pages: {len(pages)}\n"
         f"- Pages enriched with canonical/social/schema metadata: {updated}\n"
-        f"- Sitemap URLs: {len(sitemap_urls) + 1}\n"
+        f"- Generated ServiceApp Docs South America SEO/FAQ/Smart-Links pages: {len(docs_result['indexable_urls'])}\n"
+        f"- Generated ServiceApp Docs Smart Link redirects: {len(docs_result['redirect_urls'])}\n"
+        f"- Sitemap URLs: {len(sitemap_urls) + 2}\n"
         f"- Public base URL: {base}\n"
         "- Existing landing page design and copy were preserved.\n"
         "- This build does not verify Google indexing, search rankings, analytics events or conversions.\n",
         encoding="utf-8")
-    print(f"SEO Publisher complete: {len(pages)} pages; {updated} enriched.")
+    print(
+        f"SEO Publisher complete: {len(pages)} app pages ({updated} enriched), "
+        f"{len(docs_result['indexable_urls'])} Docs SEO/FAQ/Smart-Links pages, "
+        f"{len(docs_result['redirect_urls'])} Smart Link redirects."
+    )
     return 0
 
 if __name__ == "__main__":
