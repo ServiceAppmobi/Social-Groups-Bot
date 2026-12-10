@@ -1,4 +1,4 @@
-name: Deploy Radar Panel na 【entity-GitHub¦canonical_name=GitHub】 Pages
+name: Deploy Radar Panel na GitHub Pages
 
 on:
   push:
@@ -29,6 +29,8 @@ jobs:
         with:
           python-version: '3.11'
       - name: Build Landing Pages
+        env:
+          DOCS_SEO_LIVE_SEARCH: "1"
         run: |
           ls -la
           if [ -f "generate_landing.py" ]; then
