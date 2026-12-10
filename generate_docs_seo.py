@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 from urllib.parse import quote_plus
 
+from generate_docs_search_seo import generate_docs_search_seo
+
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "_site"
 DOCS_SITE = SITE / "docs"
@@ -212,7 +214,15 @@ PROFESSIONS = [
     {"slug": "camaras-alarmas", "es": "Cámaras y Alarmas", "pt": "Câmeras e Alarmes", "short_es": "CCTV, portones y control de acceso", "short_pt": "CFTV, portões eletrônicos e automação"},
     {"slug": "albanil-reforma", "es": "Albañil y Reforma", "pt": "Pedreiro e Reforma", "short_es": "Obra, revoque, cerámica y baños", "short_pt": "Obras, pisos, reboco e reformas"},
     {"slug": "carpintero", "es": "Carpintero / Muebles", "pt": "Marceneiro / Móveis", "short_es": "Muebles a medida y montaje", "short_pt": "Móveis planejados e montagem"},
+    {"slug": "herreria-vidrieria", "es": "Herrería / Vidriería", "pt": "Serralheria / Vidraçaria", "short_es": "Rejas, puertas, portones y vidrios", "short_pt": "Grades, portões, portas e vidros"},
     {"slug": "mecanico", "es": "Mecánico / Taller", "pt": "Mecânico / Oficina", "short_es": "Service, frenos, correa y chapa", "short_pt": "Revisão, freios, motor e funilaria"},
+    {"slug": "servicio-tecnico", "es": "Servicio Técnico", "pt": "Assistência Técnica", "short_es": "Celulares, PC y electrodomésticos", "short_pt": "Celulares, notebooks e eletrodomésticos"},
+    {"slug": "fumigacion-higienizacion", "es": "Fumigación / Higienización", "pt": "Dedetização / Higienização", "short_es": "Control de plagas y limpieza profunda", "short_pt": "Controle de pragas e higienização profunda"},
+    {"slug": "belleza-estetica", "es": "Salón de Belleza / Barbería / Estética", "pt": "Salão de Beleza / Barbearia / Estética", "short_es": "Corte, color, uñas y tratamientos", "short_pt": "Corte, coloração e procedimentos estéticos"},
+    {"slug": "limpieza-domestica", "es": "Limpieza / Empleada Doméstica", "pt": "Limpeza / Diarista", "short_es": "Limpieza de hogar, oficinas y final de obra", "short_pt": "Limpeza residencial, comercial e pós-obra"},
+    {"slug": "jardineria-piscina", "es": "Jardinería / Piscina", "pt": "Jardinagem / Piscina", "short_es": "Césped, poda, riego y mantenimiento de piscina", "short_pt": "Gramado, poda, irrigação e limpeza de piscina"},
+    {"slug": "eventos-catering", "es": "Fotógrafo / Videógrafo / DJ / Catering", "pt": "Fotógrafo / Videomaker / DJ / Buffet", "short_es": "Eventos sociales, corporativos y producción", "short_pt": "Eventos sociais, corporativos e produção"},
+    {"slug": "entrenador-coach", "es": "Entrenador Personal / Nutricionista / Coach", "pt": "Personal Trainer / Nutricionista / Coach", "short_es": "Planes de entrenamiento, nutrición y hábitos", "short_pt": "Treinos personalizados, nutrição e hábitos"},
 ]
 
 CSS = """
@@ -369,7 +379,7 @@ def generate_docs_seo(base_url: str | None = None) -> dict:
     indexable_urls: list[str] = []
     redirect_urls: list[str] = []
 
-    # 1. Country x Profession landing pages (12 x 10 = 120 pages)
+    # 1. Country x Profession landing pages (12 x 18 = 216 pages)
     for c in COUNTRIES:
         country_dir = DOCS_SITE / c["slug"]
         country_dir.mkdir(parents=True, exist_ok=True)
@@ -566,6 +576,7 @@ def generate_docs_seo(base_url: str | None = None) -> dict:
     <p class="sub">Elegí tu país para ver precios locales, ley de garantía vigente y plantillas SEO para 18 oficios. Pago seguro con Stripe (tarjeta y Pix en Brasil) y envío automático por e-mail.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="{e(docs_cta_url('AR', '', 'seo-hub'))}">Ir a docs.serviceapp.mobi</a>
+      <a class="btn btn-light" href="{e(base)}/docs/buscar/">Guías por Búsqueda (ES &amp; PT-BR)</a>
       <a class="btn btn-light" href="{e(base)}/docs/faq/">FAQ Sudamérica</a>
       <a class="btn btn-light" href="{e(base)}/docs/smart-links/">Smart Links & QR</a>
     </div>
@@ -685,11 +696,18 @@ def generate_docs_seo(base_url: str | None = None) -> dict:
     )
     indexable_urls.append(sl_canonical)
 
+    # 7. Google Search-driven landing pages (ES South America + PT-BR Brazil)
+    search_result = generate_docs_search_seo(base)
+    indexable_urls.extend(search_result["indexable_urls"])
+
     return {
         "indexable_urls": indexable_urls,
         "redirect_urls": redirect_urls,
         "country_count": len(COUNTRIES),
         "profession_count": len(PROFESSIONS),
+        "search_landing_count": len(search_result["indexable_urls"]),
+        "search_es_count": search_result["es_count"],
+        "search_pt_count": search_result["pt_count"],
     }
 
 
