@@ -303,6 +303,7 @@ def render_page(
   <meta name="twitter:description" content="{e(description)}">
   {schemas}
   <style>{CSS}</style>
+  <script defer src="/docs/nr-browser.js"></script>
 </head>
 <body>
 {body_html}

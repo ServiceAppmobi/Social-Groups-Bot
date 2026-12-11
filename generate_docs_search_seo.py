@@ -258,6 +258,7 @@ def _render_html(
   <meta name="twitter:description" content="{_esc(description)}">
   {schemas}
   <style>{SEARCH_CSS}</style>
+  <script defer src="/docs/nr-browser.js"></script>
 </head>
 <body>
 {body_html}

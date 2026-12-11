@@ -48,6 +48,7 @@ def main() -> int:
             f'<meta property="og:url" content="{canonical}">\n'
             f'<meta name="twitter:card" content="summary">\n'
             f'<script type="application/ld+json">{json.dumps(structured, ensure_ascii=False)}</script>\n'
+            f'<script defer src="/nr-browser.js"></script>\n'
         )
         if 'rel="canonical"' not in html:
             html = html.replace("</head>", metadata + "</head>", 1)
