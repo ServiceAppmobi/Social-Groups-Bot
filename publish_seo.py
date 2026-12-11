@@ -13,7 +13,7 @@ from generate_docs_seo import generate_docs_seo
 
 ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "_site"
-DEFAULT_BASE = "https://serviceappmobi.github.io/Social-Groups-Bot"
+DEFAULT_BASE = "https://www.serviceapp.mobi"
 
 def main() -> int:
     os.chdir(ROOT)
