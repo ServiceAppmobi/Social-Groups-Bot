@@ -119,3 +119,25 @@ class TestSocialGroupsBot(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLeadQuality(unittest.TestCase):
+    def test_google_news_link_is_not_actionable(self):
+        from lead_quality import enrich_lead, is_direct_post_url
+        self.assertFalse(is_direct_post_url("https://news.google.com/rss/articles/CBMi123?oc=5"))
+        self.assertTrue(is_direct_post_url("https://www.facebook.com/groups/123/permalink/456/"))
+        self.assertTrue(is_direct_post_url("https://www.tiktok.com/@plomero/video/7000002"))
+        lead = enrich_lead({"url": "https://news.google.com/rss/articles/x", "title": "Busco trabajo en Madrid", "content_snippet": ""})
+        self.assertFalse(lead["actionable"])
+        self.assertEqual(lead["country_detected"], "ES")
+
+    def test_country_unknown_not_guessed(self):
+        from lead_quality import detect_country_from_text
+        self.assertEqual(detect_country_from_text("Preciso de eletricista com urgência", ""), (None, "nieznana"))
+
+    def test_minor_and_company_ad_rejected_provider_offer_wins(self):
+        analyzer = LeadAnalyzer(api_key="")
+        self.assertEqual(analyzer.analyze("Busco trabajo tengo 17 años y soy de asunción", "", country="PY")[0], "IRRELEVANT")
+        self.assertEqual(analyzer.analyze("BUSCO TRABAJO TRUJILLO | En Sanjo seguimos creciendo y queremos que seas parte de nuestro equipo", "", country="PE")[0], "IRRELEVANT")
+        lt, draft = analyzer.analyze("Need a plumber!? Call or text anytime! Local and state licensed #4558", "", country="US")
+        self.assertEqual(lt, "WORK_SEEKER")

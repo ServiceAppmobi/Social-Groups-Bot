@@ -30,6 +30,7 @@ from analyzer import LeadAnalyzer
 from config import COUNTRIES, EMAIL_RECIPIENT, GOOGLE_PLAY_URL, WEBHOOK_PORT, get_country_info
 from database import get_stats, init_db, is_post_seen, is_lead_duplicate, mark_notified, save_lead
 from gemini_client import GeminiAPIError, GeminiClient
+from lead_quality import enrich_lead
 from notifiers import (
     print_lead,
     send_email_digest,
@@ -74,6 +75,7 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
             "lead_type": lead_type,
             "ai_draft": draft,
         }
+        enrich_lead(lead)
         if not dry_run:
             # Dedupe across WhatsApp, Facebook and TikTok using URL, contact details and request text.
             if is_lead_duplicate(lead):

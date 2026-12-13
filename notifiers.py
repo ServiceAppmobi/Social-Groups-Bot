@@ -6,6 +6,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any, Dict, List
 
+from lead_quality import enrich_lead
 from config import (
     APP_NAME,
     EMAIL_RECIPIENT,
@@ -27,8 +28,11 @@ PLATFORM_BADGES = {
 
 
 def print_lead(lead: Dict[str, Any]):
-    cinfo = get_country_info(lead.get("country", "BR"))
-    flag = f"{cinfo['flag']} [{cinfo['name'].upper()}]"
+    enrich_lead(lead)
+    cinfo = get_country_info(lead.get("country_detected") or lead.get("country", "BR"))
+    flag = f"{cinfo['flag']} [{lead.get('country_label', 'nieznana').upper()}]"
+    if not lead.get("actionable"):
+        flag += " [BRAK BEZPOŚREDNIEGO LINKU — NIE GOTOWY DO AKCJI]"
     role = (
         "[KLIENT SZUKA FACHOWCA]"
         if lead.get("lead_type") == "SERVICE_SEEKER"
@@ -51,19 +55,40 @@ def send_email_digest(leads: List[Dict[str, Any]]) -> bool:
     if not leads or not RESEND_API_KEY:
         return False
 
+    for l in leads:
+        enrich_lead(l)
+    actionable = [l for l in leads if l.get("actionable")]
     counts = {}
     for l in leads:
-        c = l.get("country", "BR")
+        c = l.get("country_detected") or "??"
         counts[c] = counts.get(c, 0) + 1
     summary = " | ".join(f"{get_country_info(c)['flag']} {c}: {n}" for c, n in counts.items())
-    subject = f"📱 [{APP_NAME}] {len(leads)} leadów WhatsApp/FB/TikTok ({summary})"
+    subject = (
+        f"📱 [{APP_NAME}] {len(actionable)} gotowych do akcji / {len(leads)} leadów "
+        f"WhatsApp/FB/TikTok ({summary})"
+    )
 
     cards = []
     text_lines = [f"{APP_NAME} — nowe leady (Google Play: {GOOGLE_PLAY_URL}):\n"]
     for idx, lead in enumerate(leads, 1):
         badge = PLATFORM_BADGES.get(lead.get("platform", ""), "🌐 Social")
-        cinfo = get_country_info(lead.get("country", "BR"))
-        flag = f"{cinfo['flag']} {cinfo['name']}"
+        cinfo = get_country_info(lead.get("country_detected") or lead.get("country", "BR"))
+        flag = f"{cinfo['flag']} {lead.get('country_label', 'nieznana')}"
+        if not lead.get("country_detected"):
+            flag += f" (kraj nieznany; zapytanie: {lead.get('country', '?')})"
+        if lead.get("actionable"):
+            action_html = (
+                f'<a href="{lead.get("direct_url")}" style="display:inline-block;background:#2563eb;color:#fff;'
+                'padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:13px;">'
+                "Otwórz post &rarr;</a>"
+            )
+        else:
+            action_html = (
+                '<span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;'
+                'padding:8px 14px;border-radius:6px;font-weight:bold;font-size:13px;">'
+                "⚠️ Brak bezpośredniego linku — nie gotowy do akcji</span>"
+                f'<div style="font-size:12px;color:#475569;margin-top:6px;">Źródło (Google News, nie post): {lead.get("url")}</div>'
+            )
         cards.append(
             f"""
             <div style="border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:16px;">
@@ -75,14 +100,14 @@ def send_email_digest(leads: List[Dict[str, Any]]) -> bool:
               <div style="font-size:13px;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:6px;font-family:monospace;margin:10px 0;">
                 {lead.get('ai_draft', '')}
               </div>
-              <a href="{lead.get('url')}" style="display:inline-block;background:#2563eb;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:13px;">Otwórz wątek &rarr;</a>
+              {action_html}
               <a href="{GOOGLE_PLAY_URL}" style="display:inline-block;background:#16a34a;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:13px;margin-left:8px;">Google Play</a>
             </div>
             """
         )
         text_lines.append(
-            f"{idx}. [{lead.get('country')}] {badge} {lead.get('title')}\n"
-            f"Link: {lead.get('url')}\n"
+            f"{idx}. [{lead.get('country_label', 'nieznana')}] {badge} {lead.get('title')}\n"
+            f"{'Post: ' + lead.get('direct_url', '') if lead.get('actionable') else 'BRAK BEZPOŚREDNIEGO LINKU — nie gotowy do akcji; źródło: ' + str(lead.get('url'))}\n"
             f"Odpowiedź: {lead.get('ai_draft')}\n"
         )
 

@@ -20,6 +20,7 @@ from config import (
     get_country_info,
 )
 from gemini_client import GeminiAPIError, GeminiClient
+from lead_quality import PROVIDER_OFFER_RE, rejection_reason
 
 LEAD_SCHEMA = {
     "type": "object",
@@ -39,14 +40,18 @@ class LeadAnalyzer:
         self.gemini = GeminiClient(api_key=api_key, default_model=model)
 
     def analyze(self, title: str, content: str, country: str = "BR", platform: str = "whatsapp") -> Tuple[str, Optional[str]]:
+        if rejection_reason(title, content):
+            return "IRRELEVANT", None
         combined = f"{title}\n{content}".lower()
         info = get_country_info(country)
         lang = info["lang"]
         intent = self._classify_heuristic(combined, country, lang)
+        if PROVIDER_OFFER_RE.search(combined):
+            intent = "WORK_SEEKER"
         if intent == "IRRELEVANT":
             return "IRRELEVANT", None
 
-        if self.gemini.is_configured():
+        if self.gemini.is_configured() and not PROVIDER_OFFER_RE.search(combined):
             try:
                 ai_res = self._analyze_with_gemini(title, content, country, platform)
                 if ai_res:
