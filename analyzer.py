@@ -19,6 +19,7 @@ from config import (
     GOOGLE_PLAY_URL,
     get_country_info,
 )
+from ai_client import AIClient, AIClientError
 from gemini_client import GeminiAPIError, GeminiClient
 
 LEAD_SCHEMA = {
@@ -35,8 +36,10 @@ FRENCH_HINT_RE = re.compile(r"\b(plombier|[eé]lectricien|devis|r[eé]novation|c
 
 
 class LeadAnalyzer:
-    def __init__(self, api_key: str = GEMINI_API_KEY, model: str = GEMINI_MODEL):
-        self.gemini = GeminiClient(api_key=api_key, default_model=model)
+    def __init__(self, api_key: str = GEMINI_API_KEY, model: str = GEMINI_MODEL, ai_client=None, gemini_client=None):
+        # Public-post analysis: Qwen -> DeepSeek -> Gemini fallback (ai_client.py).
+        self.ai = ai_client or AIClient(gemini_client=gemini_client, gemini_api_key=api_key, gemini_model=model)
+        self.gemini = self.ai  # backwards-compatible alias
 
     def analyze(self, title: str, content: str, country: str = "BR", platform: str = "whatsapp") -> Tuple[str, Optional[str]]:
         combined = f"{title}\n{content}".lower()
@@ -46,13 +49,13 @@ class LeadAnalyzer:
         if intent == "IRRELEVANT":
             return "IRRELEVANT", None
 
-        if self.gemini.is_configured():
+        if self.ai.is_configured():
             try:
-                ai_res = self._analyze_with_gemini(title, content, country, platform)
+                ai_res = self._analyze_with_ai(title, content, country, platform)
                 if ai_res:
                     return ai_res
-            except (GeminiAPIError, ValueError, KeyError) as exc:
-                print(f"[!] Gemini fallback ({exc}) -> używam szablonu regułowego.")
+            except (AIClientError, GeminiAPIError, ValueError, KeyError) as exc:
+                print(f"[!] AI fallback ({exc}) -> używam szablonu regułowego.")
 
         reply_lang = self._detect_reply_language(combined, lang)
         return intent, self._draft_heuristic(intent, reply_lang)
@@ -199,7 +202,7 @@ class LeadAnalyzer:
             f"It's {APP_VALUE_PROPOSITION_EN_WORKER}."
         )
 
-    def _analyze_with_gemini(self, title: str, content: str, country: str, platform: str) -> Optional[Tuple[str, Optional[str]]]:
+    def _analyze_with_ai(self, title: str, content: str, country: str, platform: str) -> Optional[Tuple[str, Optional[str]]]:
         info = get_country_info(country)
         system_instruction = (
             f"You help the local services app {APP_NAME} (Google Play: {GOOGLE_PLAY_URL}, Web: {APP_URL}) "
@@ -207,7 +210,7 @@ class LeadAnalyzer:
             f"If relevant, write a short (2-3 sentence), natural, non-spammy reply in {info['lang_label']} "
             f"including the Google Play link: {GOOGLE_PLAY_URL}."
         )
-        parsed, _ = self.gemini.create_structured_json(
+        parsed, _ = self.ai.create_structured_json(
             input_data=f"PLATFORM: {platform}\nCOUNTRY: {info['name']} ({country})\nTITLE: {title}\nCONTENT: {content}",
             schema=LEAD_SCHEMA,
             system_instruction=system_instruction,
@@ -223,3 +226,6 @@ class LeadAnalyzer:
         if GOOGLE_PLAY_URL not in draft:
             draft = f"{draft} (Google Play: {GOOGLE_PLAY_URL})".strip()
         return intent, draft
+
+    # Backwards-compatible name.
+    _analyze_with_gemini = _analyze_with_ai
