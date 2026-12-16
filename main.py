@@ -29,6 +29,7 @@ load_env_file()
 from analyzer import LeadAnalyzer
 from config import COUNTRIES, EMAIL_RECIPIENT, GOOGLE_PLAY_URL, WEBHOOK_PORT, get_country_info
 from database import get_stats, init_db, is_post_seen, is_lead_duplicate, mark_notified, save_lead
+from ai_client import AIClient, AIClientError
 from gemini_client import GeminiAPIError, GeminiClient
 from notifiers import (
     print_lead,
@@ -129,7 +130,7 @@ def main():
     parser.add_argument("--port", type=int, default=WEBHOOK_PORT, help="Port serwera webhooków (domyślnie 8089)")
     parser.add_argument("--import-whatsapp", metavar="FILE", help="Analizuje plik .txt wyeksportowany z grupy WhatsApp")
     parser.add_argument("--country", choices=sorted(COUNTRIES.keys()), default="BR", help="Kod kraju dla --import-whatsapp (np. BR, MX, AR, CO, US, CA, SG, JP)")
-    parser.add_argument("--test-gemini", action="store_true", help="Testuje połączenie z Gemini Interactions API")
+    parser.add_argument("--test-gemini", "--test-ai", dest="test_gemini", action="store_true", help="Testuje aktywnego dostawcę AI (Qwen -> DeepSeek -> Gemini)")
     parser.add_argument("--stats", action="store_true", help="Wyświetla statystyki bazy leads.db")
 
     args = parser.parse_args()
@@ -150,16 +151,16 @@ def main():
         return
 
     if args.test_gemini:
-        client = GeminiClient()
+        client = AIClient()
         if not client.is_configured():
-            print("[!] Brak GEMINI_API_KEY w .env / GitHub Secrets (utwórz darmowy klucz Free Tier: https://aistudio.google.com/apikey).")
+            print("[!] Brak klucza AI w .env / GitHub Secrets (QWEN_API_KEY, DEEPSEEK_API_KEY lub GEMINI_API_KEY).")
             sys.exit(1)
-        print(f"[*] Test Gemini Interactions API ({client.api_version}, model: {client.default_model})...")
+        print(f"[*] Test AI ({client.provider_name}, model: {client.default_model})...")
         try:
             res = client.health_check()
-            print(f"[✓] OK | status={res.status} | odpowiedź={res.output_text!r}")
-        except GeminiAPIError as exc:
-            print(f"[!] Błąd Gemini API: {exc}")
+            print(f"[✓] OK | dostawca={client.last_provider} | status={res.status} | odpowiedź={res.output_text!r}")
+        except (AIClientError, GeminiAPIError) as exc:
+            print(f"[!] Błąd AI API: {exc}")
             sys.exit(1)
         return
 
