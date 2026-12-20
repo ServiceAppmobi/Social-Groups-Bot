@@ -67,3 +67,6 @@ jobs:
       - name: Zapisz bazę leads.db
         if: always() && hashFiles('leads.db') != ''
         uses: actions/cache/save@v4
+        with:
+          path: leads.db
+          key: social-groups-db-${{ github.run_id }}
