@@ -21,7 +21,7 @@ def _detect_country(sender_phone: str, channel: str, body: str) -> Optional[str]
             return code
     hint = f"{channel} {body}".lower()
     if any(w in hint for w in ("são paulo", "sao paulo", " serviços sp", " servicos sp", "zona sul", "zona leste", "vila mariana", "rio de janeiro", "copacabana", "ipanema", "barra da tijuca", "méier", "meier")):
-        return "BR"
+        return None
     if any(w in hint for w in ("singapore", "aircon", "hdb")):
         return "SG"
     if any(w in hint for w in ("tokyo", "osaka", "japan", "水道", "電気工事", "便利屋", "ハウスクリーニング")):
