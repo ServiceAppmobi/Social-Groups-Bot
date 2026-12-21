@@ -20,6 +20,7 @@ class PhoneAndRioTests(unittest.TestCase):
 
     def test_unknown_country_is_not_assumed_brazil(self):
         self.assertIsNone(_detect_country("", "General group", "Need a plumber"))
+        self.assertEqual(_detect_country("", "Grupo Copacabana", "Preciso de eletricista"), "BR")
         item = normalize_webhook_payload("facebook", {"groupName": "General group", "text": "Need a plumber"})
         self.assertEqual(item["country"], "UNKNOWN")
         self.assertIsNone(extract_phone("Call 11 91234-5678", "UNKNOWN"))
