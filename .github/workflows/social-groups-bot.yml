@@ -5,6 +5,7 @@ concurrency:
   cancel-in-progress: false
 
 on:
+  pull_request:
   schedule:
     - cron: '0 */4 * * *'
   workflow_dispatch:
@@ -70,7 +71,9 @@ jobs:
           DATAVERSE_SYNC_ENABLED: ${{ vars.DATAVERSE_SYNC_ENABLED || 'false' }}
         run: |
           MODE="${{ inputs.mode || 'live' }}"
-          if [ "$MODE" = "mock" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 main.py --mock --dry-run
+          elif [ "$MODE" = "mock" ]; then
             python3 main.py --mock
           elif [ "$MODE" = "test-gemini" ]; then
             python3 main.py --test-gemini
