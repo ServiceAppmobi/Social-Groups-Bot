@@ -56,7 +56,7 @@ def _detect_country(sender_phone: str, channel: str, body: str) -> Optional[str]
         return "MX"
     if digits.startswith("1"):
         return "US"
-    return "BR"
+    return None
 
 
 def normalize_webhook_payload(platform: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
