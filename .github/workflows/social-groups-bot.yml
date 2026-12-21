@@ -9,6 +9,11 @@ on:
     - cron: '0 */4 * * *'
   workflow_dispatch:
     inputs:
+      city:
+        description: 'Opcjonalny fokus miasta (np. Rio de Janeiro); puste = dotychczasowe źródła'
+        required: false
+        default: 'Rio de Janeiro'
+        type: string
       mode:
         description: 'Tryb uruchomienia bota'
         required: true
@@ -54,6 +59,12 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CITY_FILTER: ${{ inputs.city || '' }}
+          DATAVERSE_URL: ${{ secrets.DATAVERSE_URL }}
+          DATAVERSE_TENANT_ID: ${{ secrets.DATAVERSE_TENANT_ID }}
+          DATAVERSE_CLIENT_ID: ${{ secrets.DATAVERSE_CLIENT_ID }}
+          DATAVERSE_CLIENT_SECRET: ${{ secrets.DATAVERSE_CLIENT_SECRET }}
+          DATAVERSE_SYNC_ENABLED: ${{ vars.DATAVERSE_SYNC_ENABLED || 'false' }}
         run: |
           MODE="${{ inputs.mode || 'live' }}"
           if [ "$MODE" = "mock" ]; then
