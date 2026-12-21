@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from urllib.parse import urlparse
 import urllib.parse
 import urllib.request
 
@@ -19,6 +20,23 @@ def _config():
     return values if all(values.values()) else None
 
 
+_VALIDATED_ORGS = set()
+
+
+def _validate_lead_phone_fields(api, headers, org):
+    if org in _VALIDATED_ORGS:
+        return
+    metadata = _request(
+        api + "/EntityDefinitions(LogicalName='lead')/Attributes?$select=LogicalName&$filter=LogicalName eq 'telephone1' or LogicalName eq 'mobilephone'",
+        headers=headers,
+    )
+    fields = {str(item.get("LogicalName", "")).lower() for item in metadata.get("value", [])}
+    missing = {"telephone1", "mobilephone"} - fields
+    if missing:
+        raise RuntimeError("Dataverse lead metadata missing required phone fields: " + ", ".join(sorted(missing)))
+    _VALIDATED_ORGS.add(org)
+
+
 def sync_lead(lead):
     """Create one CRM lead idempotently by source URL; returns skipped/created."""
     cfg = _config()
@@ -28,6 +46,9 @@ def sync_lead(lead):
     if not source.startswith(("https://", "http://")):
         return "skipped_no_source"
     org = cfg["DATAVERSE_URL"].rstrip("/")
+    parsed_org = urlparse(org)
+    if parsed_org.scheme != "https" or not parsed_org.netloc or parsed_org.path:
+        raise RuntimeError("DATAVERSE_URL must be the HTTPS Dataverse organization root URL")
     token_url = "https://login.microsoftonline.com/{}/oauth2/v2.0/token".format(
         urllib.parse.quote(cfg["DATAVERSE_TENANT_ID"], safe="")
     )
@@ -46,6 +67,7 @@ def sync_lead(lead):
         "OData-Version": "4.0",
         "OData-MaxVersion": "4.0",
     }
+    _validate_lead_phone_fields(api, headers, org)
     source_key = source[:200]
     escaped = source_key.replace("'", "''")
     query = urllib.parse.urlencode({
