@@ -304,4 +304,6 @@ def matches_city_filter(title: str, content: str, source_channel: str = "", city
     cf = city_filter.lower()
     if cf in ("são paulo", "sao paulo", "sp"):
         return any(term in haystack for term in SAO_PAULO_TERMS)
+    if cf in ("rio", "rio de janeiro", "rj"):
+        return any(term in haystack for term in RIO_DE_JANEIRO_TERMS)
     return cf in haystack
