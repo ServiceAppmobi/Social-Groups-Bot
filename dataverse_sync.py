@@ -46,7 +46,8 @@ def sync_lead(lead):
         "OData-Version": "4.0",
         "OData-MaxVersion": "4.0",
     }
-    escaped = source.replace("'", "''")
+    source_key = source[:200]
+    escaped = source_key.replace("'", "''")
     query = urllib.parse.urlencode({
         "$select": "leadid",
         "$filter": "websiteurl eq '{}'".format(escaped),
@@ -59,7 +60,7 @@ def sync_lead(lead):
     payload = {
         "subject": "ServiceApp social lead - {}".format(lead.get("country") or "unknown"),
         "companyname": (lead.get("author") or lead.get("title") or "Social media lead")[:100],
-        "websiteurl": source[:200],
+        "websiteurl": source_key,
         "description": (
             "Source: {}\nCountry: {}\nCity focus: {}\nPlatform: {}\n"
             "Lead type: {}\nTitle: {}\nContent: {}"
