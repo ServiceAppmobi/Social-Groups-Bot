@@ -1,10 +1,12 @@
 import os
 import unittest
+import tempfile
 from unittest.mock import patch
 
 from phone_utils import extract_phone, is_brazilian_mobile
 from sources.webhook_server import _detect_country, normalize_webhook_payload
 from config import matches_city_filter
+import database
 
 
 class PhoneAndRioTests(unittest.TestCase):
@@ -29,6 +31,33 @@ class PhoneAndRioTests(unittest.TestCase):
         self.assertTrue(matches_city_filter("Preciso de eletricista em Copacabana", "", "", "Rio de Janeiro"))
         self.assertTrue(matches_city_filter("Procuro diarista", "Atendo Barra da Tijuca", "", "Rio de Janeiro"))
         self.assertFalse(matches_city_filter("Busco plomero em Monterrey", "", "", "Rio de Janeiro"))
+
+    def test_sqlite_phone_column_migration_and_save(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database.DB_PATH = os.path.join(directory, "test.db")
+            import sqlite3
+            conn = sqlite3.connect(database.DB_PATH)
+            conn.execute("""CREATE TABLE leads (
+                post_id TEXT PRIMARY KEY, platform TEXT NOT NULL, country TEXT DEFAULT 'BR',
+                source_channel TEXT NOT NULL, title TEXT, url TEXT, author TEXT,
+                content_snippet TEXT, lead_type TEXT, ai_draft TEXT,
+                notified INTEGER DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )""")
+            conn.commit()
+            conn.close()
+            database.init_db()
+            saved = database.save_lead({
+                "post_id": "test-mobile", "platform": "facebook", "country": "BR",
+                "source_channel": "Rio", "title": "Electrician", "url": "https://example.com/post",
+                "author": "Test", "content_snippet": "Call +5511912345678",
+                "lead_type": "SERVICE_SEEKER", "ai_draft": "reply",
+                "phone": "+5511912345678",
+            })
+            self.assertTrue(saved)
+            conn = sqlite3.connect(database.DB_PATH)
+            row = conn.execute("SELECT phone FROM leads WHERE post_id='test-mobile'").fetchone()
+            conn.close()
+            self.assertEqual(row[0], "+5511912345678")
 
     def test_dataverse_sync_is_off_without_explicit_opt_in(self):
         from dataverse_sync import sync_lead
