@@ -66,7 +66,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS leads (
             post_id TEXT PRIMARY KEY, platform TEXT NOT NULL, country TEXT DEFAULT 'BR',
             source_channel TEXT NOT NULL, title TEXT, url TEXT, author TEXT,
-            content_snippet TEXT, lead_type TEXT, ai_draft TEXT,
+            content_snippet TEXT, lead_type TEXT, ai_draft TEXT, phone TEXT,
             notified INTEGER DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -128,7 +128,7 @@ def save_lead(lead: dict, notified: int = 0) -> bool:
         """, (lead["post_id"], lead.get("platform", "social"), lead.get("country", "BR"),
               lead.get("source_channel", ""), lead.get("title", ""), lead.get("url", ""),
               lead.get("author", ""), lead.get("content_snippet", ""), lead.get("lead_type", ""),
-              lead.get("ai_draft", ""), notified))
+              lead.get("ai_draft", ""), lead.get("phone"), notified))
         if cur.rowcount == 0:
             return False
         for fingerprint in keys:
