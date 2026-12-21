@@ -44,6 +44,9 @@ jobs:
           restore-keys: |
             social-groups-db-
 
+      - name: Testy ekstrakcji telefonów, Rio i bezpiecznej synchronizacji CRM
+        run: python3 -m unittest test_phone_crm.py -v
+
       - name: Uruchom bota
         env:
           APP_NAME: ${{ secrets.APP_NAME }}
