@@ -94,6 +94,13 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "leads.db")
 # Aby wznowić wszystkie 17 krajów: ACTIVE_COUNTRIES=ALL oraz CITY_FILTER=
 ACTIVE_COUNTRIES_RAW = (os.getenv("ACTIVE_COUNTRIES") or "ALL").strip()
 CITY_FILTER = (os.getenv("CITY_FILTER") if os.getenv("CITY_FILTER") is not None else "").strip()
+RIO_DE_JANEIRO_TERMS = (
+    "rio de janeiro", "rio", "capital fluminense", "zona sul do rio", "zona norte do rio",
+    "zona oeste do rio", "barra da tijuca", "copacabana", "ipanema", "botafogo",
+    "tijuca", "méier", "meier", "jacarepaguá", "jacarepagua", "campo grande rj",
+    "niterói", "niteroi", "são gonçalo", "sao goncalo",
+)
+
 SAO_PAULO_TERMS = (
     "são paulo",
     "sao paulo",
@@ -304,4 +311,6 @@ def matches_city_filter(title: str, content: str, source_channel: str = "", city
     cf = city_filter.lower()
     if cf in ("são paulo", "sao paulo", "sp"):
         return any(term in haystack for term in SAO_PAULO_TERMS)
+    if cf in ("rio", "rio de janeiro", "rj"):
+        return any(term in haystack for term in RIO_DE_JANEIRO_TERMS)
     return cf in haystack

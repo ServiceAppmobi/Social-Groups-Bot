@@ -14,12 +14,14 @@ PHONE_PREFIX_TO_COUNTRY = [
 ]
 
 
-def _detect_country(sender_phone: str, channel: str, body: str) -> str:
+def _detect_country(sender_phone: str, channel: str, body: str) -> Optional[str]:
     digits = "".join(ch for ch in sender_phone if ch.isdigit())
     for prefix, code in PHONE_PREFIX_TO_COUNTRY:
         if digits.startswith(prefix):
             return code
     hint = f"{channel} {body}".lower()
+    if any(w in hint for w in ("são paulo", "sao paulo", " serviços sp", " servicos sp", "zona sul", "zona leste", "vila mariana", "rio de janeiro", "copacabana", "ipanema", "barra da tijuca", "méier", "meier")):
+        return "BR"
     if any(w in hint for w in ("singapore", "aircon", "hdb")):
         return "SG"
     if any(w in hint for w in ("tokyo", "osaka", "japan", "水道", "電気工事", "便利屋", "ハウスクリーニング")):
@@ -54,7 +56,7 @@ def _detect_country(sender_phone: str, channel: str, body: str) -> str:
         return "MX"
     if digits.startswith("1"):
         return "US"
-    return "BR"
+    return None
 
 
 def normalize_webhook_payload(platform: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -80,7 +82,7 @@ def normalize_webhook_payload(platform: str, data: Dict[str, Any]) -> Optional[D
     sender_phone = str(data.get("sender") or data.get("phone") or "")
     country = (data.get("country") or "").upper()
     if country not in COUNTRIES:
-        country = _detect_country(sender_phone, str(channel), body)
+        country = _detect_country(sender_phone, str(channel), body) or "UNKNOWN"
 
     raw_id = str(data.get("id") or "")
     if not raw_id:

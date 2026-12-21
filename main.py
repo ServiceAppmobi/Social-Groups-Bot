@@ -41,6 +41,8 @@ from notifiers import (
 from sources.public_rss_monitor import PublicSocialRSSMonitor
 from sources.webhook_server import start_webhook_server
 from sources.whatsapp_importer import load_whatsapp_export_file
+from phone_utils import extract_phone, is_brazilian_mobile
+from dataverse_sync import sync_lead
 
 
 def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: bool = False, clients_only: bool = False) -> List[Dict[str, Any]]:
@@ -66,14 +68,16 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
         lead = {
             "post_id": post_id,
             "platform": item.get("platform", "whatsapp"),
-            "country": item.get("country", "BR"),
+            "country": item.get("country") or "UNKNOWN",
             "source_channel": item.get("source_channel", ""),
             "title": item.get("title", ""),
             "url": item.get("url", ""),
             "author": item.get("author", "usuario"),
             "content_snippet": (item.get("content") or "")[:300],
+            "city": item.get("city", ""),
             "lead_type": lead_type,
             "ai_draft": draft,
+            "phone": extract_phone(" ".join([str(item.get("author") or ""), str(item.get("title") or ""), str(item.get("content") or "")]), item.get("country") or "UNKNOWN"),
         }
         if not dry_run:
             # Dedupe across WhatsApp, Facebook and TikTok using URL, contact details and request text.
@@ -87,6 +91,13 @@ def process_items(items: List[Dict[str, Any]], analyzer: LeadAnalyzer, dry_run: 
         print_lead(lead)
 
         if not dry_run:
+            if lead.get("phone"):
+                lead["mobilephone"] = lead["phone"] if is_brazilian_mobile(lead["phone"], lead.get("country")) else None
+            try:
+                crm_status = sync_lead(lead)
+                print(f"[CRM] {crm_status}")
+            except Exception as exc:
+                print(f"[!] CRM sync failed (lead retained locally; no retry in this run): {type(exc).__name__}: {exc}")
             send_ntfy_lead(lead)
             send_telegram_lead(lead)
 
