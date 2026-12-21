@@ -70,6 +70,9 @@ def init_db():
             notified INTEGER DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    columns = {row[1] for row in cur.execute("PRAGMA table_info(leads)").fetchall()}
+    if "phone" not in columns:
+        cur.execute("ALTER TABLE leads ADD COLUMN phone TEXT")
     cur.execute("""
         CREATE TABLE IF NOT EXISTS lead_fingerprints (
             fingerprint TEXT PRIMARY KEY,
@@ -123,8 +126,8 @@ def save_lead(lead: dict, notified: int = 0) -> bool:
                 return False
         cur.execute("""
             INSERT OR IGNORE INTO leads
-            (post_id, platform, country, source_channel, title, url, author, content_snippet, lead_type, ai_draft, notified)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (post_id, platform, country, source_channel, title, url, author, content_snippet, lead_type, ai_draft, phone, notified)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (lead["post_id"], lead.get("platform", "social"), lead.get("country", "BR"),
               lead.get("source_channel", ""), lead.get("title", ""), lead.get("url", ""),
               lead.get("author", ""), lead.get("content_snippet", ""), lead.get("lead_type", ""),
