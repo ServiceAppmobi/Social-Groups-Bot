@@ -94,7 +94,7 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "leads.db")
 # Aby wznowić wszystkie 17 krajów: ACTIVE_COUNTRIES=ALL oraz CITY_FILTER=
 ACTIVE_COUNTRIES_RAW = (os.getenv("ACTIVE_COUNTRIES") or "ALL").strip()
 CITY_FILTER = (os.getenv("CITY_FILTER") if os.getenv("CITY_FILTER") is not None else "").strip()
-SAO_PAULO_TERMS = (
+RIO_DE_JANEIRO_TERMS = (\n    "rio de janeiro", "rio", "capital fluminense", "zona sul do rio", "zona norte do rio",\n    "zona oeste do rio", "barra da tijuca", "copacabana", "ipanema", "botafogo",\n    "tijuca", "méier", "meier", "jacarepaguá", "jacarepagua", "campo grande rj",\n    "niterói", "niteroi", "são gonçalo", "sao goncalo",\n)\n\nSAO_PAULO_TERMS = (
     "são paulo",
     "sao paulo",
     "sampa",
