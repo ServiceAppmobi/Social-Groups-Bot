@@ -90,11 +90,13 @@ class PublicRssRetryTests(unittest.TestCase):
             b"<description>Need a plumber today</description>"
             b"</item></channel></rss>"
         )
+        class RssResponse(io.BytesIO):
+            status = 200
         rate_limited = urllib.error.HTTPError(
             "https://news.google.com/rss/search", 429, "Too Many Requests", {}, None
         )
         with patch("sources.public_rss_monitor.urllib.request.urlopen",
-                   side_effect=[rate_limited, io.BytesIO(xml)]) as open_url, \
+                   side_effect=[rate_limited, RssResponse(xml)]) as open_url, \
              patch("sources.public_rss_monitor.time.sleep") as sleep:
             results = PublicSocialRSSMonitor().fetch_query(cfg)
         self.assertEqual(len(results), 1)
