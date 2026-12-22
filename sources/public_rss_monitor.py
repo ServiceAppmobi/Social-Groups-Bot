@@ -3,6 +3,7 @@ import hashlib
 import html
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -37,11 +38,33 @@ class PublicSocialRSSMonitor:
         cutoff = time.time() - (self.max_age_days * 86400) if self.max_age_days > 0 else 0
 
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.status != 200:
-                    return []
-                root = ET.fromstring(resp.read())
-                for item in root.findall(".//item")[:limit]:
+            payload = None
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        if resp.status != 200:
+                            return []
+                        payload = resp.read()
+                    break
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 429 or attempt == 2:
+                        raise
+                    retry_after = (exc.headers or {}).get("Retry-After", "")
+                    try:
+                        delay = float(retry_after)
+                    except (TypeError, ValueError):
+                        try:
+                            retry_at = email.utils.parsedate_to_datetime(retry_after).timestamp()
+                            delay = max(0.0, retry_at - time.time())
+                        except Exception:
+                            delay = 2 ** (attempt + 1)
+                    delay = min(max(delay, 1.0), 30.0)
+                    print(f"[i] HTTP 429 ({cfg['channel']}): ponawiam za {delay:.0f}s (próba {attempt + 2}/3)")
+                    time.sleep(delay)
+            if payload is None:
+                return []
+            root = ET.fromstring(payload)
+            for item in root.findall(".//item")[:limit]:
                     title = _clean_html(item.findtext("title", default=""))
                     link = (item.findtext("link", default="") or "").strip()
                     desc = _clean_html(item.findtext("description", default=""))
