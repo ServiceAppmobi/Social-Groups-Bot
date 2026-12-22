@@ -1,4 +1,6 @@
 import os
+import io
+import urllib.error
 import unittest
 import tempfile
 from unittest.mock import patch
@@ -7,6 +9,7 @@ from phone_utils import extract_phone, is_brazilian_mobile
 from sources.webhook_server import _detect_country, normalize_webhook_payload
 from config import matches_city_filter
 import database
+from sources.public_rss_monitor import PublicSocialRSSMonitor
 
 
 class PhoneAndRioTests(unittest.TestCase):
@@ -68,3 +71,34 @@ class PhoneAndRioTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicRssRetryTests(unittest.TestCase):
+    def test_http_429_is_retried_with_bounded_backoff(self):
+        cfg = {
+            "query": "ServiceApp plumber",
+            "hl": "pt-BR",
+            "gl": "BR",
+            "ceid": "BR:pt-419",
+            "platform": "facebook",
+            "country": "BR",
+            "channel": "Facebook public mentions",
+        }
+        xml = (
+            b"<rss><channel><item><title>Need a plumber</title>"
+            b"<link>https://example.com/post</link>"
+            b"<description>Need a plumber today</description>"
+            b"</item></channel></rss>"
+        )
+        class RssResponse(io.BytesIO):
+            status = 200
+        rate_limited = urllib.error.HTTPError(
+            "https://news.google.com/rss/search", 429, "Too Many Requests", {}, None
+        )
+        with patch("sources.public_rss_monitor.urllib.request.urlopen",
+                   side_effect=[rate_limited, RssResponse(xml)]) as open_url, \
+             patch("sources.public_rss_monitor.time.sleep") as sleep:
+            results = PublicSocialRSSMonitor().fetch_query(cfg)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(open_url.call_count, 2)
+        sleep.assert_called_once()
